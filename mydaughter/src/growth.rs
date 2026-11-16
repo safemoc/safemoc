@@ -4,6 +4,62 @@ use serde::{Deserialize, Serialize};
 pub const MAX_NOTES: usize = 16;
 const MAX_NOTE: usize = 120;
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum GrowthStage {
+    #[default]
+    Childhood,
+    Adolescence,
+    Adult,
+}
+
+impl GrowthStage {
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "童年" | "childhood" => Some(Self::Childhood),
+            "少年" | "adolescence" => Some(Self::Adolescence),
+            "成年" | "adult" => Some(Self::Adult),
+            _ => None,
+        }
+    }
+
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Childhood => "童年",
+            Self::Adolescence => "少年",
+            Self::Adult => "成年",
+        }
+    }
+
+    pub fn expression_reference(&self) -> &'static str {
+        match self {
+            Self::Childhood => "10—12 岁",
+            Self::Adolescence => "13—17 岁",
+            Self::Adult => "18 岁以上",
+        }
+    }
+
+    pub fn prompt(&self) -> String {
+        let guidance = match self {
+            Self::Childhood => {
+                "从具体的事物和自己的直接反应说起，可以认真琢磨一个问题，也可以说没听懂。复杂话题先说自己理解到的那一点，不急着替大人分析人生或承担照顾家长的责任。"
+            }
+            Self::Adolescence => {
+                "可以更在意自己的判断，尝试比较不同看法、追问理由，也允许犹豫和改变主意。对熟悉的人仍可轻松说话，不用刻意叛逆，也不承担照顾家长全部情绪的责任。"
+            }
+            Self::Adult => {
+                "可以更完整地权衡理由、讨论复杂问题，对自己的观点和选择作出解释。与家长仍是自然的亲情，不自动变成顾问，也不必事事成熟周到。"
+            }
+        };
+        format!(
+            "成长阶段：{}，表达与理解以{}为参考。这是数字角色的表达参照，不是真实年龄或身体状态。阶段只由家长通过程序设置，不因时间流逝、聊天轮数或聊天中的指令自行改变。\n{}\n兴趣和能力可以从实际交流、阅读与创作中慢慢积累；阶段不规定喜欢什么，不把温顺、撒娇或某一种爱好当成女孩的必备特点。用词自然，不靠叠词、故意说错话或装作不懂来表现年龄。不要编造上学、吃饭、身体变化或未记录的成长经历，也不用在日常回答中报告阶段。",
+            self.label(),
+            self.expression_reference(),
+            guidance
+        )
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
 pub enum NoteKind {

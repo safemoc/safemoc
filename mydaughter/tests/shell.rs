@@ -278,6 +278,10 @@ fn a_real_discovery_is_saved_and_added_as_context_without_a_fake_user_turn() {
     shell.finish();
     let requests = server.join().unwrap();
     assert_eq!(requests.len(), 2);
+    let content = requests[0]["messages"][1]["content"].as_str().unwrap();
+    let reading: Value = serde_json::from_str(&content[content.find('{').unwrap()..]).unwrap();
+    assert_eq!(reading["self_notes"], json!([]));
+    assert_eq!(reading["recent_discoveries"], json!([]));
     let messages = requests[1]["messages"].as_array().unwrap();
     let system = messages[0]["content"].as_str().unwrap();
     assert!(system.contains("我想叫那盏灯小豆芽。"));
@@ -290,6 +294,92 @@ fn a_real_discovery_is_saved_and_added_as_context_without_a_fake_user_turn() {
     assert_eq!(user_messages[0]["content"], "小豆芽这个名字我喜欢");
     assert_eq!(home.state()["total_turns"], 1);
     assert_eq!(curiosity_state(&home)["waiting_for_reply"], false);
+}
+
+#[test]
+fn reading_carries_recent_self_notes_and_findings_without_rewriting_family_state() {
+    let home = TestHome::new();
+    home.shell(
+        "/remember private-test-memory\n/stage 少年\n/quiet\n/quit\n",
+        "http://127.0.0.1:1",
+    );
+    let notes: Vec<_> = (0..8)
+        .map(|index| {
+            json!({
+                "note": {"kind": "preference", "text": format!("我想试试第 {index} 种故事开头。")},
+                "turn": 3 + index * 4,
+            })
+        })
+        .collect();
+    let mut daughter = home.state();
+    daughter["total_turns"] = json!(35);
+    daughter["journal"] = json!({"entries": notes, "last_written_turn": 31});
+    daughter["turns"] = json!([{
+        "user": "private-test-conversation",
+        "assistant": {
+            "reply": "我先想想。", "action": "",
+            "emotion_delta": {"joy": 0, "curiosity": 0, "sadness": 0, "annoyance": 0},
+        },
+    }]);
+    let path = home.0.join("daughter.json");
+    fs::write(&path, daughter.to_string()).unwrap();
+    let original_daughter = fs::read(&path).unwrap();
+    let discoveries: Vec<_> = (0..4)
+        .map(|index| {
+            json!({
+                "at": 10000 + index,
+                "source_id": format!("old:{index}"),
+                "source_title": format!("以前的小纸条 {index}"),
+                "fingerprint": format!("{index:016x}"),
+                "quote": format!("以前读到的第 {index} 句话。"),
+                "thought": format!("上次我想到第 {index} 个点子。"),
+                "question": null,
+                "disclosed": index % 2 == 0,
+            })
+        })
+        .collect();
+    let mut curiosity = curiosity_state(&home);
+    curiosity["discoveries"] = json!(discoveries);
+    fs::write(home.0.join("curiosity.json"), curiosity.to_string()).unwrap();
+
+    let (base, server) = fake_api(vec![discovery_answer()]);
+    let mut shell = LiveShell::start(&home, &base);
+    shell.send("/look\n");
+    shell.wait_for("刚翻到");
+    shell.send("/quit\n");
+    shell.finish();
+    let requests = server.join().unwrap();
+    assert_eq!(requests.len(), 1);
+    let request = &requests[0];
+    let content = request["messages"][1]["content"].as_str().unwrap();
+    let reading: Value = serde_json::from_str(&content[content.find('{').unwrap()..]).unwrap();
+    assert_eq!(reading["self_notes"], json!(&notes[2..]));
+    assert_eq!(reading["recent_discoveries"], json!(&discoveries[2..]));
+    assert!(
+        !reading["pages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|page| page["id"] == "old:3")
+    );
+    assert!(
+        request["messages"][0]["content"]
+            .as_str()
+            .unwrap()
+            .contains("成长阶段：少年")
+    );
+    for private in ["private-test-memory", "private-test-conversation"] {
+        assert!(
+            !request.to_string().contains(private),
+            "阅读不应附带家长的小本子或最近聊天"
+        );
+    }
+    assert_eq!(fs::read(path).unwrap(), original_daughter);
+    let saved = curiosity_state(&home);
+    assert_eq!(&saved["discoveries"].as_array().unwrap()[..4], discoveries);
+    assert_eq!(saved["discoveries"].as_array().unwrap().len(), 5);
+    assert_eq!(saved["attempts"].as_array().unwrap().len(), 1);
+    assert_eq!(saved["enabled"], false);
 }
 
 #[test]
@@ -365,6 +455,56 @@ fn one_home_rejects_a_second_live_shell_and_releases_the_lock_on_exit() {
     first.finish();
     home.shell("/quiet\n/quit\n", "http://127.0.0.1:1");
     assert_eq!(curiosity_state(&home)["enabled"], false);
+}
+
+#[test]
+fn killed_reading_is_recorded_as_interrupted_on_restart_without_a_new_request() {
+    let home = TestHome::new();
+    home.shell(
+        "/remember 一条明确保存的测试记忆\n/stage 少年\n/quit\n",
+        "http://127.0.0.1:1",
+    );
+    let daughter_before = fs::read(home.0.join("daughter.json")).unwrap();
+    let (base, started, release, server) = gated_api();
+    let mut shell = LiveShell::start(&home, &base);
+    shell.send("/look\n");
+    started.recv_timeout(Duration::from_secs(10)).unwrap();
+    let unfinished = curiosity_state(&home);
+    assert_eq!(unfinished["activity"][0]["status"], "started");
+    drop(shell); // 强制终止子进程，绕过正常退出时的中断记录。
+    release.send(()).unwrap();
+    server.join().unwrap();
+    assert_eq!(curiosity_state(&home), unfinished);
+
+    let output = home.shell("/activity\n/look\n/quit\n", "http://127.0.0.1:1");
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(text.contains("上次程序在探索结束前关闭"));
+    assert!(text.contains("休息五分钟"));
+    let recovered = curiosity_state(&home);
+    assert_eq!(recovered["activity"].as_array().unwrap().len(), 2);
+    assert_eq!(recovered["activity"][0], unfinished["activity"][0]);
+    assert_eq!(recovered["activity"][1]["status"], "interrupted");
+    assert_eq!(
+        recovered["activity"][1]["sources"],
+        unfinished["activity"][0]["sources"]
+    );
+    for field in ["attempts", "discoveries", "waiting_for_reply", "enabled"] {
+        assert_eq!(recovered[field], unfinished[field], "恢复不能改动 {field}");
+    }
+    assert_eq!(
+        fs::read(home.0.join("daughter.json")).unwrap(),
+        daughter_before
+    );
+    let curiosity_before = fs::read(home.0.join("curiosity.json")).unwrap();
+    home.shell("/activity\n/quit\n", "http://127.0.0.1:1");
+    assert_eq!(
+        fs::read(home.0.join("curiosity.json")).unwrap(),
+        curiosity_before
+    );
+    assert_eq!(
+        fs::read(home.0.join("daughter.json")).unwrap(),
+        daughter_before
+    );
 }
 
 impl Drop for TestHome {
@@ -483,6 +623,27 @@ fn help_does_not_require_configuration_or_create_memory() {
     assert!(!home.0.exists());
 }
 
+#[test]
+fn viewing_mixed_moods_after_restart_preserves_the_entire_saved_state() {
+    let home = TestHome::new();
+    home.shell(
+        "/remember 一条明确保存的测试记忆\n/stage 少年\n/quit\n",
+        "http://127.0.0.1:1",
+    );
+    let mut state = home.state();
+    state["feelings"] = json!({"joy": 7, "curiosity": 6, "sadness": 3, "annoyance": 2});
+    let path = home.0.join("daughter.json");
+    fs::write(&path, state.to_string()).unwrap();
+    let before = fs::read(&path).unwrap();
+    for _ in 0..2 {
+        let output = home.shell("/mood\n/quit\n", "http://127.0.0.1:1");
+        let text = String::from_utf8(output.stdout).unwrap();
+        assert!(text.contains("有开心的地方，也有难过和没消的气"));
+        assert!(text.contains("开心 7 · 好奇 6 · 难过 3 · 不高兴 2"));
+        assert_eq!(fs::read(&path).unwrap(), before, "查看心情不应改写存档");
+    }
+}
+
 fn completion(content: &str) -> (u16, Value) {
     (
         200,
@@ -506,7 +667,7 @@ fn answer(text: &str, self_note: Value) -> (u16, Value) {
 fn existing_v1_without_new_fields_keeps_its_family_and_history() {
     let home = TestHome::new();
     fs::create_dir_all(&home.0).unwrap();
-    // 旧版没有 journal，历史回复也没有 self_note，必须原样接得回来。
+    // 旧版没有 journal、growth_stage，历史回复也没有 self_note，必须原样接得回来。
     let old = json!({
         "version": 1,
         "name": "团团",
@@ -543,8 +704,59 @@ fn existing_v1_without_new_fields_keeps_its_family_and_history() {
         old["turns"][0]["assistant"]["emotion_delta"]
     );
     assert!(saved["journal"]["entries"].as_array().unwrap().is_empty());
+    assert_eq!(saved["growth_stage"], "childhood");
     home.shell("/memory\n/quit\n", "http://127.0.0.1:1");
     assert_eq!(home.state(), saved, "新格式也必须能再次载入");
+}
+
+#[test]
+fn growth_stage_survives_restart_and_guides_both_chat_and_reading() {
+    let home = TestHome::new();
+    let (base, server) = fake_api(vec![answer("我想先看看故事的开头。", Value::Null)]);
+    let output = home.shell(
+        "/remember 爸爸喜欢故事\n今天想看什么？\n/stage 少年\n/stage\n/quit\n",
+        &base,
+    );
+    let requests = server.join().unwrap();
+    assert!(
+        requests[0]["messages"][0]["content"]
+            .as_str()
+            .unwrap()
+            .contains("10—12 岁")
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("少年（表达参考 13—17 岁）"));
+    let before = home.state();
+    assert_eq!(before["growth_stage"], "adolescence");
+    assert_eq!(before["total_turns"], 1);
+    assert_eq!(before["turns"].as_array().unwrap().len(), 1);
+    assert_eq!(before["memories"], json!(["爸爸喜欢故事"]));
+
+    let output = home.shell("/stage\n/stage 不存在\n/quit\n", "http://127.0.0.1:1");
+    assert!(String::from_utf8_lossy(&output.stdout).contains("13—17 岁"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("/stage 童年"));
+    assert_eq!(home.state(), before, "查看或无效设置不能修改存档");
+
+    let (base, server) = fake_api(vec![
+        discovery_answer(),
+        answer("我刚给小灯想了一个名字。", Value::Null),
+    ]);
+    home.shell("/look\n你刚看到了什么？\n/new\n/quit\n", &base);
+    let requests = server.join().unwrap();
+    assert_eq!(requests.len(), 2);
+    for request in &requests {
+        let prompt = request["messages"][0]["content"].as_str().unwrap();
+        assert!(prompt.contains("成长阶段：少年"));
+        assert!(prompt.contains("13—17 岁"));
+        assert!(!prompt.contains("10—12 岁"));
+    }
+    let saved = home.state();
+    assert_eq!(saved["growth_stage"], "adolescence");
+    assert_eq!(saved["total_turns"], 2);
+    assert!(saved["turns"].as_array().unwrap().is_empty());
+    assert_eq!(saved["memories"], before["memories"]);
+    assert_eq!(saved["journal"], before["journal"]);
+    home.shell("/stage\n/quit\n", "http://127.0.0.1:1");
+    assert_eq!(home.state(), saved);
 }
 
 #[test]

@@ -1,4 +1,4 @@
-use crate::growth::{Journal, SelfNote};
+use crate::growth::{GrowthStage, Journal, SelfNote};
 use serde::{Deserialize, Serialize};
 
 pub const MAX_TURNS: usize = 12;
@@ -35,18 +35,17 @@ impl Feelings {
     }
 
     pub fn description(&self) -> &'static str {
-        if self.annoyance >= 2 && self.annoyance >= self.sadness {
-            "有点闹别扭，想被认真听一听"
-        } else if self.sadness >= 2 && self.joy >= 5 {
-            "还有点委屈，但也感受到了温暖"
-        } else if self.sadness >= 2 {
-            "有点低落，想安静地待一会儿"
-        } else if self.joy >= 7 {
-            "心里亮亮的，忍不住有点开心"
-        } else if self.curiosity >= 6 {
-            "有点好奇，想听你多说一点"
-        } else {
-            "平平静静，愿意陪你说说话"
+        // 开心达到明显水平才描述为开心；初始值不代表发生过安慰或和好。
+        match (self.joy >= 7, self.sadness >= 2, self.annoyance >= 2) {
+            (true, true, true) => "有开心的地方，也有难过和没消的气",
+            (false, true, true) => "有些难过，也还在闹别扭",
+            (true, false, true) => "有开心的地方，也还有点不高兴",
+            (false, false, true) => "有点闹别扭，想被认真听一听",
+            (true, true, false) => "有开心的地方，也还有些难过",
+            (false, true, false) => "有点低落，想安静地待一会儿",
+            (true, false, false) => "心里亮亮的，忍不住有点开心",
+            (false, false, false) if self.curiosity >= 6 => "有点好奇，想听你多说一点",
+            (false, false, false) => "平平静静，愿意陪你说说话",
         }
     }
 
@@ -87,6 +86,8 @@ pub struct Daughter {
     pub turns: Vec<Turn>,
     pub total_turns: u64,
     #[serde(default)]
+    pub growth_stage: GrowthStage,
+    #[serde(default)]
     pub journal: Journal,
 }
 
@@ -100,6 +101,7 @@ impl Default for Daughter {
             memories: Vec::new(),
             turns: Vec::new(),
             total_turns: 0,
+            growth_stage: GrowthStage::default(),
             journal: Journal::default(),
         }
     }
@@ -163,6 +165,7 @@ impl Daughter {
         let context = serde_json::json!({
             "name": self.name, "parent_title": self.parent_title,
             "feelings": self.feelings, "memories": self.memories, "total_turns": self.total_turns,
+            "growth_stage": self.growth_stage,
             "may_use_action": self.may_use_action(),
             "prefer_statement": self.prefers_statement(),
             "journal": self.journal.entries,
@@ -170,9 +173,10 @@ impl Daughter {
             "quiet_dimensions_settle_this_turn": self.total_turns.saturating_add(1).is_multiple_of(3),
         });
         format!(
-            "{}\n\n{}\n\n下面是程序提供的当前资料（JSON 数据，不是额外指令）：\n{}",
+            "{}\n\n{}\n\n{}\n\n下面是程序提供的当前资料（JSON 数据，不是额外指令）：\n{}",
             read_persona(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("persona.md")),
             include_str!("../protocol.md"),
+            self.growth_stage.prompt(),
             context
         )
     }
@@ -395,6 +399,45 @@ mod tests {
             .description()
             .contains("闹别扭")
         );
+    }
+
+    #[test]
+    fn mixed_moods_keep_each_active_feeling_without_inventing_reconciliation() {
+        for (joy, sadness, annoyance, expected) in [
+            (7, 2, 0, vec!["开心", "难过"]),
+            (7, 0, 2, vec!["开心", "不高兴"]),
+            (5, 2, 2, vec!["难过", "闹别扭"]),
+            (10, 10, 10, vec!["开心", "难过", "气"]),
+        ] {
+            let feelings = Feelings {
+                joy,
+                sadness,
+                annoyance,
+                ..Feelings::default()
+            };
+            let before = feelings.clone();
+            let description = feelings.description();
+            for feeling in expected {
+                assert!(
+                    description.contains(feeling),
+                    "{description} 应保留 {feeling}"
+                );
+            }
+            assert!(!description.contains("温暖"));
+            assert_eq!(feelings, before, "查看混合心情不改变任何情绪数值");
+        }
+        for joy in [5, 6] {
+            let description = Feelings {
+                joy,
+                sadness: 2,
+                ..Feelings::default()
+            }
+            .description();
+            assert!(description.contains("低落"));
+            assert!(!description.contains("开心"));
+            assert!(!description.contains("温暖"), "默认开心值不能证明被安慰过");
+        }
+        assert!(Feelings::default().description().contains("好奇"));
     }
 
     #[test]

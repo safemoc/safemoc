@@ -176,6 +176,28 @@ impl Curiosity {
             .any(|discovery| discovery.source_id == page.id && discovery.fingerprint == fingerprint)
     }
 
+    pub fn recover_interrupted(&mut self) -> bool {
+        // 分享材料不结束探索；查找最近一次探索的状态，兼容旧会话留下的分享记录。
+        let Some(event) = self
+            .activity
+            .iter()
+            .rev()
+            .find(|event| event.status != Status::Shared)
+        else {
+            return false;
+        };
+        if event.status != Status::Started {
+            return false;
+        }
+        let sources = event.sources.clone();
+        self.log(
+            Status::Interrupted,
+            "上次程序在探索结束前关闭，已停止；没有补写发现，原有尝试次数和冷却保留。".into(),
+        );
+        self.activity.last_mut().unwrap().sources = sources;
+        true
+    }
+
     pub fn finish(&mut self, discovery: Discovery) {
         self.waiting_for_reply = discovery.question.is_some();
         self.log(
@@ -276,6 +298,44 @@ mod tests {
         let mut changed = page();
         changed.text.push('呀');
         assert!(curiosity.unread(&changed));
+    }
+
+    #[test]
+    fn abandoned_reading_is_recovered_once_without_refunding_budget_or_inventing_findings() {
+        let mut curiosity = Curiosity::default();
+        curiosity.begin(10000).unwrap();
+        curiosity.activity.last_mut().unwrap().sources = vec!["paper-1".into()];
+        curiosity.log(Status::Shared, "收到一份新材料。".into());
+        let mut loaded: Curiosity =
+            serde_json::from_str(&serde_json::to_string(&curiosity).unwrap()).unwrap();
+        assert!(loaded.recover_interrupted());
+        assert_eq!(loaded.attempts, [10000]);
+        assert!(loaded.check_budget(10001).is_err());
+        assert!(loaded.discoveries.is_empty());
+        assert_eq!(loaded.waiting_for_reply, curiosity.waiting_for_reply);
+        assert_eq!(loaded.activity[0].status, Status::Started);
+        let recovered = loaded.activity.last().unwrap();
+        assert_eq!(recovered.status, Status::Interrupted);
+        assert_eq!(recovered.sources, ["paper-1"]);
+        loaded.validate().unwrap();
+        let saved = serde_json::to_string(&loaded).unwrap();
+        let mut reloaded: Curiosity = serde_json::from_str(&saved).unwrap();
+        assert!(!reloaded.recover_interrupted());
+        assert_eq!(serde_json::to_string(&reloaded).unwrap(), saved);
+    }
+
+    #[test]
+    fn settled_reading_and_empty_history_are_not_recovered() {
+        assert!(!Curiosity::default().recover_interrupted());
+        for status in [Status::Completed, Status::Interrupted, Status::Failed] {
+            let mut curiosity = Curiosity::default();
+            curiosity.begin(10000).unwrap();
+            curiosity.log(status, "探索已结束。".into());
+            curiosity.log(Status::Shared, "收到一份材料。".into());
+            let before = serde_json::to_string(&curiosity).unwrap();
+            assert!(!curiosity.recover_interrupted());
+            assert_eq!(serde_json::to_string(&curiosity).unwrap(), before);
+        }
     }
 
     #[test]

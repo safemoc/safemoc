@@ -7,6 +7,7 @@ mod storage;
 
 use chat::Chat;
 use daughter::{Daughter, MAX_INPUT, terminal_text, valid_text};
+use growth::GrowthStage;
 use std::{
     env,
     io::{self, IsTerminal, Write},
@@ -22,6 +23,7 @@ const HELP: &str = "mydaughter · 小满的月亮窝
 直接打字，按回车聊天。名字和称呼都可以慢慢改。
   /help              看看这些小纸条
   /mood              看看她现在的心情
+  /stage [阶段]      查看或设置成长阶段：童年、少年、成年
   /memory            翻翻长期记忆的小本子
   /journal           看她留下的小偏爱、小愿望和领悟
   /letgo 编号        放下一条成长小笺
@@ -68,6 +70,10 @@ async fn run() -> Result<(), String> {
     let _session_lock = home.lock()?;
     let mut daughter = home.load()?;
     let mut curiosity = home.load_curiosity()?;
+    // 已取得独占会话锁，存档中的未完成探索只能来自上次关闭的程序。
+    if curiosity.recover_interrupted() {
+        home.save_curiosity(&curiosity)?;
+    }
     let client = Chat::from_env();
     if !args.is_empty() {
         let input = args.join(" ");
@@ -240,6 +246,7 @@ async fn explore(
     next.activity.last_mut().unwrap().sources = pages.iter().map(|page| page.id.clone()).collect();
     home.save_curiosity(&next)?;
     *curiosity = next;
+    let previous_discoveries = curiosity.conversation_context();
     let result = tokio::select! {
         biased;
         line = inbox.recv() => {
@@ -249,7 +256,7 @@ async fn explore(
             *curiosity = next;
             return Ok(Explored::Input(line));
         }
-        result = client.discover(daughter, &pages, manual) => result,
+        result = client.discover(daughter, &pages, &previous_discoveries, manual) => result,
     };
     let mut next = curiosity.clone();
     match result {
@@ -472,6 +479,25 @@ fn command(input: &str, home: &Home, daughter: &mut Daughter) -> Result<bool, St
                 daughter.feelings.annoyance
             );
             return Ok(false);
+        }
+        "/stage" => {
+            if argument.is_empty() {
+                println!(
+                    "{}的成长阶段：{}（表达参考 {}）。\n用 /stage 童年、/stage 少年 或 /stage 成年 调整；不随时间或聊天轮数自动改变。\n",
+                    daughter.name,
+                    daughter.growth_stage.label(),
+                    daughter.growth_stage.expression_reference()
+                );
+                return Ok(false);
+            }
+            next.growth_stage = GrowthStage::parse(argument).ok_or_else(|| {
+                "用 /stage 查看，或用 /stage 童年、/stage 少年、/stage 成年 设置。".to_string()
+            })?;
+            feedback = format!(
+                "成长阶段已设为{}（表达参考 {}），下次聊天和阅读都会采用。",
+                next.growth_stage.label(),
+                next.growth_stage.expression_reference()
+            );
         }
         "/memory" => {
             println!("{}的小本子（{}）：", daughter.name, home.path().display());
