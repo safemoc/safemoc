@@ -1,6 +1,0 @@
-[submodule "about"]
-	path = about
-	url = https://github.com/safemoc/about.git
-[submodule "fitloop"]
-	path = fitloop
-	url = https://github.com/safemoc/fitloop.git
