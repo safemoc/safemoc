@@ -1,0 +1,29 @@
+{
+  "name": "safemoc-personal-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "prepare:scene": "python3 scripts/prepare_scene.py",
+    "test": "node --test scripts/hero-timeline.test.mjs"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.9.3",
+    "vite": "6.4.6"
+  },
+  "overrides": {
+    "postcss": "8.5.33",
+    "esbuild": "0.27.3",
+    "rollup": "4.68.8"
+  }
+}
