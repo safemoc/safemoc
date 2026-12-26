@@ -19,3 +19,15 @@
 .hero-navigation a:focus-visible{outline-color:#fff}
 .film-section #works,.film-section #projects{scroll-margin-top:calc(var(--stage-height) + 16px)}
 @media(max-width:600px){.hero-navigation{height:44px;padding:0 16px}.hero-navigation .brand{font-size:17px}.hero-navigation .nav-links{gap:12px;font-size:12px}.hero-navigation .nav-links a{font-size:12px}}
+.hero-navigation{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:clamp(8px,3vw,32px)}
+.hero-navigation .brand{justify-self:start}
+.hero-navigation .nav-links{justify-self:center;white-space:nowrap}
+.related-links{position:relative;justify-self:end;font-size:14px;white-space:nowrap}
+.related-links summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:4px}
+.related-links summary::-webkit-details-marker{display:none}
+.related-links[open] summary span{transform:rotate(180deg)}
+.related-links summary:focus-visible{outline:2px solid #fff;outline-offset:4px}
+.related-menu{position:absolute;right:0;top:calc(100% + 10px);min-width:128px;padding:5px;border-radius:8px;background:rgba(31,35,47,.92);box-shadow:0 6px 22px #11182640;backdrop-filter:blur(12px);text-shadow:none}
+.related-menu a{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:4px}
+.related-menu a:hover{background:#ffffff21;text-decoration:none}
+@media(max-width:600px){.hero-navigation{gap:6px}.hero-navigation .nav-links{gap:10px}.related-links{font-size:12px}.related-menu{top:calc(100% + 5px);min-width:110px}}
