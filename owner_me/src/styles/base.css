@@ -44,3 +44,8 @@ html{overflow-x:hidden}
 @media(max-width:680px){.portfolio-columns{grid-template-columns:minmax(0,1fr);gap:28px;min-height:100svh;align-content:start}.section-title{flex-wrap:wrap}}
 /* Pixel identity and navigation only; prose and below-the-fold titles stay readable. */
 :root{--pixel-font:"Fusion Pixel 12px Monospaced SC","WenQuanYi Zen Hei Sharp",monospace}
+/* Compact single-line work/project entries. Titles and descriptions never stack. */
+.project-item{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:center;padding:18px 0}
+.project-item h3{min-width:0;margin:0;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.project-item p{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+@media(max-width:600px){.project-item{gap:10px}.project-item h3{font-size:16px}.project-item p{font-size:13px}}
