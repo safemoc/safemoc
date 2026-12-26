@@ -15,7 +15,7 @@ export function Navigation() {
       <a href="#works">作品</a><a href="#projects">项目</a><a href="#posts">记录</a>
     </div>
     <details className="related-links" ref={links}>
-      <summary>相关链接 <span aria-hidden="true">⌄</span></summary>
+      <summary>相关链接</summary>
       <div className="related-menu"><a href={profile.github} target="_blank" rel="noreferrer" onClick={()=>{if(links.current)links.current.open=false}}>GitHub <span aria-hidden="true">↗</span></a></div>
     </details>
   </nav>;

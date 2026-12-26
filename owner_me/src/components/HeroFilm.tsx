@@ -14,7 +14,7 @@ function loadImage(src:string):Promise<HTMLImageElement>{
 }
 export function HeroFilm({children}:{children:ReactNode}) {
   const section=useRef<HTMLElement>(null), stage=useRef<HTMLDivElement>(null);
-  const canvas=useRef<HTMLCanvasElement>(null), progress=useRef<HTMLSpanElement>(null);
+  const canvas=useRef<HTMLCanvasElement>(null);
   const [ready,setReady]=useState(false);
   useEffect(()=>{
     const el=section.current!, panel=stage.current!, cnv=canvas.current!;
@@ -72,7 +72,6 @@ export function HeroFilm({children}:{children:ReactNode}) {
       panel.dataset.frame=String(state.frame);panel.dataset.phase=state.phase;
       panel.dataset.pan=String(Math.round(state.pan));panel.dataset.mix=String(state.duskMix);
       panel.dataset.charX=String(Math.round(state.x));panel.dataset.charWidth=String(Math.round(chW));
-      if(progress.current)progress.current.style.transform=`scaleX(${p})`;
     }
     const schedule=()=>{if(!scheduled&&!destroyed)scheduled=requestAnimationFrame(render);};
     Promise.all([warm,blue,warmExtension,blueExtension,...poses].map(loadImage)).then(images=>{
@@ -91,8 +90,7 @@ export function HeroFilm({children}:{children:ReactNode}) {
         <Navigation/>
       </div>
     </div>
-      <div className="film-intro" id="about"><span className="film-wordmark">{profile.name}</span><p className="profile-name">天然</p><p className="profile-journey">从区块链开发、数据工程，到 AI 应用开发。</p><p>{profile.tagline}</p>
-        <div className="film-scroll-indicator" aria-hidden="true"><span ref={progress}/></div><a className="skip-film" href="#site-content">跳过开场 ↓</a>
+      <div className="film-intro" id="about"><span className="film-wordmark">{profile.name}</span><p>{profile.tagline}</p>
       </div>
     {children}
   </section>;
