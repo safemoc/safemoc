@@ -11,3 +11,11 @@
  .profile-name{font-size:20px!important;margin:12px 0!important;letter-spacing:.12em!important}
 .film-intro .profile-journey{letter-spacing:0;margin:8px 0}
 @media(prefers-reduced-motion:reduce){.film-sticky{position:relative}.film-intro{min-height:36svh}}
+/* Overlay the scene; the navigation never consumes banner height. */
+.hero-navigation{position:absolute;inset:0 0 auto;z-index:2;height:64px;padding:0 max(5vw,20px);border:0;color:#fff;pointer-events:auto;background:linear-gradient(180deg,rgba(20,23,34,.35),transparent);text-shadow:0 1px 4px rgba(0,0,0,.52)}
+.hero-navigation .brand{font-size:20px;font-weight:650;letter-spacing:-.04em}
+.hero-navigation .nav-links{gap:24px;font-size:14px}
+.hero-navigation a:hover{color:#fff;text-decoration:underline;text-underline-offset:5px}
+.hero-navigation a:focus-visible{outline-color:#fff}
+.film-section #works,.film-section #projects{scroll-margin-top:calc(var(--stage-height) + 16px)}
+@media(max-width:600px){.hero-navigation{height:44px;padding:0 16px}.hero-navigation .brand{font-size:17px}.hero-navigation .nav-links{gap:12px;font-size:12px}.hero-navigation .nav-links a{font-size:12px}}

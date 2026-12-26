@@ -5,6 +5,7 @@ import warmExtension from '../../assets/images/coast-warm-extension.webp';
 import blueExtension from '../../assets/images/coast-blue-extension.webp';
 import warmPoster from '../../assets/images/coast-warm-dusk.png';
 import { profile } from '../data/profile';
+import { Navigation } from './Navigation';
 import { sectionProgress, sceneFrame } from '../lib/heroTimeline';
 const poses = Object.entries(import.meta.glob('../../assets/character/pose-*.webp',{eager:true,query:'?url',import:'default'}))
   .sort(([a],[b])=>a.localeCompare(b)).map(([,url])=>url as string);
@@ -87,6 +88,7 @@ export function HeroFilm({children}:{children:ReactNode}) {
       <div className="film-stage" ref={stage} data-ready={ready}>
         {!ready&&<img className="film-poster" src={warmPoster} alt="黄昏海边街景"/>}
         <canvas ref={canvas} aria-label="随滚动黄昏变蓝调，红发女孩从左向右走" style={{visibility:ready?'visible':'hidden'}} />
+        <Navigation/>
       </div>
     </div>
       <div className="film-intro" id="about"><span className="film-wordmark">{profile.name}</span><p className="profile-name">天然</p><p className="profile-journey">从区块链开发、数据工程，到 AI 应用开发。</p><p>{profile.tagline}</p>
