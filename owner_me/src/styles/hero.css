@@ -31,3 +31,6 @@
 .related-menu a{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:4px}
 .related-menu a:hover{background:#ffffff21;text-decoration:none}
 @media(max-width:600px){.hero-navigation{gap:6px}.hero-navigation .nav-links{gap:10px}.related-links{font-size:12px}.related-menu{top:calc(100% + 5px);min-width:110px}}
+.hero-navigation .brand{font-family:var(--pixel-font);font-weight:400;letter-spacing:0;font-size:24px}
+.hero-navigation .nav-links,.related-links{font-family:var(--pixel-font);font-weight:400;font-size:16px}
+@media(max-width:600px){.hero-navigation .brand{font-size:16px}.hero-navigation .nav-links,.hero-navigation .nav-links a,.related-links{font-size:12px}}

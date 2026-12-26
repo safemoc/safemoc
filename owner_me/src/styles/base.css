@@ -42,3 +42,11 @@ html{overflow-x:hidden}
 .section-placeholder{color:var(--muted);font-size:15px;padding:16px 0}
 #site-content{min-height:100svh}
 @media(max-width:680px){.portfolio-columns{grid-template-columns:minmax(0,1fr);gap:28px;min-height:100svh;align-content:start}.section-title{flex-wrap:wrap}}
+/* Genuine pixel type for the identity and headings, comfortable prose for articles. */
+:root{--pixel-font:"Fusion Pixel 12px Monospaced SC","WenQuanYi Zen Hei Sharp",monospace}
+.film-wordmark,.film-intro .profile-name,.hero-navigation .brand,.hero-navigation .nav-links,.related-links,.section-title h2,.project-item h3,.post-title{font-family:var(--pixel-font);font-weight:400;letter-spacing:0}
+.film-wordmark{font-size:clamp(48px,6vw,72px);line-height:1.16}
+.film-intro .profile-name{font-size:24px!important;letter-spacing:0!important}
+.section-title h2{font-size:24px}
+.project-item h3{font-size:24px}
+.post-title{font-size:16px}
