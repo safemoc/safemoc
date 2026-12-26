@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { profile } from '../data/profile';
+import brandPortrait from '../../assets/images/safemoc-brand-portrait.webp';
 export function Navigation() {
   const links=useRef<HTMLDetailsElement>(null);
   useEffect(()=>{
@@ -10,7 +11,7 @@ export function Navigation() {
     return()=>{document.removeEventListener('pointerdown',dismiss);document.removeEventListener('keydown',escape)};
   },[]);
   return <nav className="navigation hero-navigation" aria-label="主导航">
-    <a className="brand" href="#top">{profile.name}</a>
+    <a className="brand brand-emblem" href="#top"><img src={brandPortrait} alt="" aria-hidden="true"/><span>{profile.name}</span></a>
     <div className="nav-links">
       <a href="#works">作品</a><a href="#projects">项目</a><a href="#posts">记录</a>
     </div>

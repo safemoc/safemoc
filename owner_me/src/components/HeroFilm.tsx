@@ -8,7 +8,7 @@ import { profile } from '../data/profile';
 import { Navigation } from './Navigation';
 import { sectionProgress, sceneFrame } from '../lib/heroTimeline';
 const poses = Object.entries(import.meta.glob('../../assets/character/pose-*.webp',{eager:true,query:'?url',import:'default'}))
-  .sort(([a],[b])=>a.localeCompare(b)).map(([,url])=>url as string);
+  .sort(([a],[b])=>Number(a.match(/pose-(\d+)/)?.[1])-Number(b.match(/pose-(\d+)/)?.[1])).map(([,url])=>url as string);
 function loadImage(src:string):Promise<HTMLImageElement>{
   return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src;});
 }
@@ -66,12 +66,18 @@ export function HeroFilm({children}:{children:ReactNode}) {
       if(state.duskMix>0)drawTheme(blueImg,blueMore,state.duskMix);
       if(!media.matches&&state.x<W&&state.x+chW>0){
         const sprite=loaded[4+state.pose] || loaded[4];
-        ctx.drawImage(sprite,state.x,H-chH+state.bob,chW,chH+4);
+        const scale=chW/444;
+        // New whole-pose cels share a 336px waist anchor on a wider sheet.
+        // Keep that aligned to the original 287px waist anchor instead of
+        // shifting the body when the hair silhouette turns to the other side.
+        const drawX=sprite.naturalWidth===672?state.x+(287-336)*scale:state.x;
+        ctx.drawImage(sprite,drawX,H-chH+state.bob,sprite.naturalWidth*scale,chH+4);
       }
       panel.style.opacity=String(state.alpha);
       panel.dataset.frame=String(state.frame);panel.dataset.phase=state.phase;
       panel.dataset.pan=String(Math.round(state.pan));panel.dataset.mix=String(state.duskMix);
       panel.dataset.charX=String(Math.round(state.x));panel.dataset.charWidth=String(Math.round(chW));
+      panel.dataset.gesture=state.gesture; panel.dataset.pose=String(state.pose);
     }
     const schedule=()=>{if(!scheduled&&!destroyed)scheduled=requestAnimationFrame(render);};
     Promise.all([warm,blue,warmExtension,blueExtension,...poses].map(loadImage)).then(images=>{

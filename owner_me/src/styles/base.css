@@ -11,7 +11,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #a84f3a;outline-offset:5p
 .nav-links{display:flex;gap:24px;align-items:center;font-size:14px}
 .content-section{padding:48px 0 20px;scroll-margin-top:25px}
 .section-title{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:18px;gap:16px}
-.section-title h2{font-size:26px;margin:0;letter-spacing:-.6px}
+.section-title h2{font-family:var(--pixel-font);font-weight:400;font-size:24px;margin:0;letter-spacing:0}
 .project-item,.post{display:flex;gap:18px;align-items:center;padding:24px 0;border-bottom:1px solid var(--line);justify-content:space-between}
 .project-item h3{font-size:20px;margin:0 0 6px}
 .project-item p,.post p{margin:0;color:var(--muted);font-size:15px}
@@ -29,7 +29,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #a84f3a;outline-offset:5p
 .modal{background:#fcfbf8;width:min(100%,550px);border-radius:16px;padding:28px;position:relative;max-height:80svh;overflow:auto}
 .modal h2{padding-right:30px}
 .close{position:absolute;right:18px;top:14px;font-size:26px}
-@media(max-width:600px){.nav-links{gap:13px}.navigation{height:66px}.nav-links a{font-size:13px}.section-title h2{font-size:22px}.post>span{display:none}.content-section{padding-top:34px}.filters button{padding:5px 8px}.post img{width:62px;height:46px}}
+@media(max-width:600px){.nav-links{gap:13px}.navigation{height:66px}.nav-links a{font-size:13px}.section-title h2{font-size:24px}.post>span{display:none}.content-section{padding-top:34px}.filters button{padding:5px 8px}.post img{width:62px;height:46px}}
 
 /* Hidden bars do not disable native scrolling. */
 html,body,*{scrollbar-width:none}

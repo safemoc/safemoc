@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sceneFrame,FRAME_COUNT,sectionProgress,EXIT_END} from '../src/lib/heroTimeline.ts';
+import {sceneFrame,FRAME_COUNT,sectionProgress,ENTER_END,PAN_END,EXIT_END} from '../src/lib/heroTimeline.ts';
 test('entry, center tracking, dusk crossfade, exit and only then fade',()=>{
  for(const W of [390,768,1366,1920,2560,3440]){
   const C=W*.16;
@@ -27,4 +27,26 @@ test('layout anchors drive animation end and scene departure at every resolution
   assert.equal(sectionProgress(height,height,stage),1);
   assert.equal(sceneFrame(sectionProgress(height,height,stage),1366,240).alpha,0);
  }
+});
+
+test('center pan visits complete hair, viewer, turn and back-facing gestures in order',()=>{
+ for (const W of [390,1366,2560]) {
+  const C=W*.16;
+  const sample=(k)=>sceneFrame(ENTER_END+(PAN_END-ENTER_END)*k,W,C);
+  const points=[sample(.05),sample(.19),sample(.34),sample(.47),sample(.62),sample(.81),sample(.98)];
+  assert.deepEqual(points.map(s=>s.gesture),['walk','hair-tuck','look-at-viewer','turn-away','back-facing-walk','turn-forward','walk']);
+  assert.equal(points[1].pose,9);
+  assert.equal(points[2].pose,11);
+  assert.equal(sample(.31).pose,11);assert.equal(sample(.37).pose,11);
+  assert.ok(sample(.37).pan>sample(.31).pan); // viewer-facing still tracks rightward travel
+  assert.ok(points[4].pose>=15&&points[4].pose<=18);
+  assert.equal(points[0].phase,'pan');
+  assert.ok(points.every(s=>s.phase==='pan'&&s.alpha===1&&s.x===points[0].x));
+  assert.ok(points.every((s,i)=>i===0||s.pan>points[i-1].pan));
+  assert.deepEqual(sample(.62),points[4]);
+  assert.deepEqual(sample(.19),points[1]); // reverse scrub stays deterministic
+ }
+ const samples=Array.from({length:FRAME_COUNT},(_,n)=>sceneFrame(n/(FRAME_COUNT-1),1366,240));
+ assert.ok(samples.some(s=>s.pose>=8)&&samples.every(s=>Number.isInteger(s.pose)&&s.pose>=0&&s.pose<=22));
+ assert.ok(samples.filter(s=>s.phase!=='pan').every(s=>s.gesture==='walk'&&s.pose<8));
 });
