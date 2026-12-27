@@ -1,4 +1,4 @@
-/** One deterministic scroll-based timeline. No autonomous clock or interpolation after scroll. */
+/** A scroll-based timeline with a bounded, finite visual settling step. */
 export const FPS = 30;
 export const DURATION = 24;
 export const FRAME_COUNT = FPS * DURATION;
@@ -16,7 +16,19 @@ export function sectionProgress(scroll:number, sectionHeight:number, stageHeight
     ? EXIT_END*y/exit
     : EXIT_END+(1-EXIT_END)*clamp((y-exit)/Math.max(1,end-exit));
 }
-export type Gesture = 'walk'|'hair-tuck'|'look-at-viewer'|'turn-away'|'back-facing-walk'|'turn-forward';
+/** Follow the scroll target without skipping suddenly through poses. No independent
+ * playback: each step is towards a measured scroll position and ends exactly there. */
+export const MAX_SCROLL_PROGRESS_PER_SECOND=.42;
+export function settleScrollProgress(current:number,target:number,elapsedMs:number):number {
+  const delta=target-current;
+  const distance=Math.abs(delta);
+  if(distance<=1/(FRAME_COUNT-1))return target;
+  const dt=clamp(elapsedMs,0,34);
+  const eased=distance*(1-Math.exp(-dt/95));
+  const step=Math.min(distance,MAX_SCROLL_PROGRESS_PER_SECOND*dt/1000,eased);
+  return current+Math.sign(delta)*step;
+}
+export type Gesture = 'walk';
 export type FrameState = {
   frame: number; phase: 'enter'|'pan'|'exit'|'fade'; x: number;
   pan: number; duskMix: number; alpha: number; pose: number; bob: number;
@@ -47,36 +59,13 @@ export function sceneFrame(progress:number, width:number, characterWidth:number)
     alpha=1-clamp((p-EXIT_END)/(1-EXIT_END));
     traveled=enterDistance+panDistance+exit-center;
   }
-  // Whole-pose cadence is tied to distance rather than wall-clock time.
-  const cycle=Math.max(42,characterWidth*.40);
+  // Use one matching whole-body cel rather than switching disjoint arm
+  // drawings. Horizontal travel plus a tiny continuous scroll-based rise
+  // and fall suggest walking without twitching, color or scale changes.
+  const cycle=Math.max(85,characterWidth*.95);
   const cycleP=(traveled%cycle)/cycle;
-  const order=[0,1,2,3,4,5,7,5];
-  let pose=order[Math.floor(cycleP*order.length)];
-  // Choreograph complete generated poses against the central scroll segment.
-  // The body anchor stays centered; world travel is still rightward because
-  // the background pans left, including while her back faces the viewer.
-  let gesture: Gesture='walk';
-  if (phase==='pan') {
-    const k=(p-ENTER_END)/(PAN_END-ENTER_END);
-    if (k>=.10 && k<.29) {
-      gesture='hair-tuck';
-      pose=k<.16?8:k<.23?9:10;
-    } else if (k>=.29 && k<.39) {
-      gesture='look-at-viewer';
-      pose=11;
-    } else if (k>=.39 && k<.53) {
-      gesture='turn-away';
-      pose=k<.44?12:k<.48?13:14;
-    } else if (k>=.53 && k<.74) {
-      gesture='back-facing-walk';
-      const backward=[15,16,17,18,17,16];
-      pose=backward[Math.floor(cycleP*backward.length)];
-    } else if (k>=.74 && k<.95) {
-      gesture='turn-forward';
-      pose=k<.79?19:k<.84?20:k<.90?21:22;
-    }
-  }
-  const amplitude=gesture==='walk'||gesture==='back-facing-walk'?1:.35;
-  const bob=Math.sin(cycleP*Math.PI*4)*Math.min(1.2,characterWidth*.003)*amplitude;
+  const pose=0;
+  const gesture: Gesture='walk';
+  const bob=Math.sin(cycleP*Math.PI*2)*Math.min(.8,characterWidth*.002);
   return {frame,phase,x,pan,duskMix,alpha,pose,bob,gesture};
 }

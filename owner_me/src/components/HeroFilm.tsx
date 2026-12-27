@@ -6,9 +6,8 @@ import blueExtension from '../../assets/images/coast-blue-extension.webp';
 import warmPoster from '../../assets/images/coast-warm-dusk.png';
 import { profile } from '../data/profile';
 import { Navigation } from './Navigation';
-import { sectionProgress, sceneFrame } from '../lib/heroTimeline';
-const poses = Object.entries(import.meta.glob('../../assets/character/pose-*.webp',{eager:true,query:'?url',import:'default'}))
-  .sort(([a],[b])=>Number(a.match(/pose-(\d+)/)?.[1])-Number(b.match(/pose-(\d+)/)?.[1])).map(([,url])=>url as string);
+import { sectionProgress, sceneFrame, settleScrollProgress, EXIT_END } from '../lib/heroTimeline';
+import walkingPose from '../../assets/character/pose-0.webp';
 function loadImage(src:string):Promise<HTMLImageElement>{
   return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src;});
 }
@@ -21,14 +20,25 @@ export function HeroFilm({children}:{children:ReactNode}) {
     const ctx=cnv.getContext('2d',{alpha:false});
     if(!ctx)return;
     let destroyed=false,scheduled=0,loaded:HTMLImageElement[]|undefined,lastKey='';
+    let visualProgress:number|undefined, previousTime=0;
     const media=matchMedia('(prefers-reduced-motion: reduce)');
-    function render(){
+    function render(now:number){
       scheduled=0;
       if(destroyed||!loaded||!ctx)return;
       const W=panel.clientWidth,H=panel.clientHeight;
       if(!W||!H)return;
       const bounds=el.getBoundingClientRect();
-      const p=media.matches?0:sectionProgress(-bounds.top,bounds.height,H);
+      const target=media.matches?0:sectionProgress(-bounds.top,bounds.height,H);
+      // At the exact layout anchors the sticky section must exit immediately.
+      // Inside it, scroll events only set a destination: the finite visual
+      // motion is rate-limited and stops completely when that position is met.
+      const dt=previousTime ? now-previousTime : 16.7;
+      previousTime=now;
+      const p=visualProgress=visualProgress===undefined||media.matches||target===0||target>=EXIT_END
+        ? target : settleScrollProgress(visualProgress,target,dt);
+      panel.dataset.targetProgress=String(target);
+      panel.dataset.visualProgress=String(p);
+      if(p!==target)schedule();
       const chH=H*.61,chW=chH*(444/388);
       const state=sceneFrame(p,W,chW);
       const dpr=Math.min(devicePixelRatio||1,2);
@@ -65,13 +75,10 @@ export function HeroFilm({children}:{children:ReactNode}) {
       drawTheme(warmImg,warmMore,1);
       if(state.duskMix>0)drawTheme(blueImg,blueMore,state.duskMix);
       if(!media.matches&&state.x<W&&state.x+chW>0){
-        const sprite=loaded[4+state.pose] || loaded[4];
-        const scale=chW/444;
-        // New whole-pose cels share a 336px waist anchor on a wider sheet.
-        // Keep that aligned to the original 287px waist anchor instead of
-        // shifting the body when the hair silhouette turns to the other side.
-        const drawX=sprite.naturalWidth===672?state.x+(287-336)*scale:state.x;
-        ctx.drawImage(sprite,drawX,H-chH+state.bob,sprite.naturalWidth*scale,chH+4);
+        const sprite=loaded[4];
+        // The fixed original 444 × 388 pose retains its natural scale.
+        // No independent sprite substitutions can cause limb or color jumps.
+        ctx.drawImage(sprite,state.x,H-chH+state.bob,chW,chH+4);
       }
       panel.style.opacity=String(state.alpha);
       panel.dataset.frame=String(state.frame);panel.dataset.phase=state.phase;
@@ -80,7 +87,7 @@ export function HeroFilm({children}:{children:ReactNode}) {
       panel.dataset.gesture=state.gesture; panel.dataset.pose=String(state.pose);
     }
     const schedule=()=>{if(!scheduled&&!destroyed)scheduled=requestAnimationFrame(render);};
-    Promise.all([warm,blue,warmExtension,blueExtension,...poses].map(loadImage)).then(images=>{
+    Promise.all([warm,blue,warmExtension,blueExtension,walkingPose].map(loadImage)).then(images=>{
       if(destroyed)return;loaded=images;setReady(true);schedule();
     }).catch(()=>{if(!destroyed)setReady(false)});
     window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule,{passive:true});
